@@ -1722,11 +1722,10 @@ function renderUnitSelect(gradeIndex) {
 }
 
 function showSelectedUnitList() {
-  renderUnitSelect(state.selectedGradeIndex);
-  show("unit");
+  goToEarlierView("unit");
 }
 
-function show(view) {
+function paintView(view) {
   homeView.classList.toggle("hidden", view !== "home");
   unitView.classList.toggle("hidden", view !== "unit");
   linearSetupView.classList.toggle("hidden", view !== "linearSetup");
@@ -1736,6 +1735,167 @@ function show(view) {
   readyView.classList.toggle("hidden", view !== "ready");
   quizView.classList.toggle("hidden", view !== "quiz");
   resultView.classList.toggle("hidden", view !== "result");
+}
+
+// A separate browser entry for each visible screen. The history state holds
+// route identifiers only; live quiz answers stay in the page's memory.
+const historyKey = "okuponMathRoute";
+const routes = new Map();
+const sessionKey = Date.now().toString(36) + Math.random().toString(36).slice(2);
+const controls = [...document.querySelectorAll('input[type="checkbox"], input[type="radio"]')];
+let journey = [];
+let routeNumber = 0;
+let restoringRoute = false;
+let quizTimer = null;
+const routeViews = new Set(["home", "unit", "linearSetup", "mixedSetup", "algebraSetup", "radicalSetup", "ready", "quiz", "result"]);
+
+function latestRoute() {
+  return journey[journey.length - 1];
+}
+
+function newRoute(view) {
+  return { view, key: sessionKey + ":" + (++routeNumber), grade: state.selectedGradeIndex, unitId: state.selectedUnit?.id || null };
+}
+
+function routeState() {
+  return { [historyKey]: journey };
+}
+
+function validJourney(value) {
+  return Array.isArray(value) && value.length > 0 && value[0]?.view === "home"
+    && value.every(route => route && routeViews.has(route.view) && typeof route.key === "string"
+      && Number.isInteger(route.grade) && !!units[route.grade]);
+}
+
+function putHistory(method) {
+  try { window.history[method](routeState(), ""); } catch (_) {
+    // In embedded/file viewers without History API support, in-app controls still work.
+  }
+}
+
+function stashCurrentRoute() {
+  const route = latestRoute();
+  if (!route) return;
+  const snapshot = {
+    state: { ...state, history: [...state.history] },
+    controls: controls.map(input => input.checked)
+  };
+  if (route.view === "quiz") {
+    snapshot.quiz = {
+      unit: unitLabel.textContent,
+      title: quizTitle.textContent,
+      round: roundBadge.textContent,
+      progress: progressFill.style.width,
+      text: questionText.innerHTML, textClass: questionText.className,
+      choices: choiceList.innerHTML, choiceClass: choiceList.className,
+      feedback: feedback.innerHTML, feedbackClass: feedback.className,
+      stamp: answerStamp.className,
+      retryHidden: nextButton.classList.contains("hidden"),
+      resume: quizTimer !== null
+    };
+    if (quizTimer !== null) { clearTimeout(quizTimer); quizTimer = null; }
+  }
+  routes.set(route.key, snapshot);
+}
+
+function restoreQuiz(snapshot) {
+  unitLabel.textContent = snapshot.unit;
+  quizTitle.textContent = snapshot.title;
+  roundBadge.textContent = snapshot.round;
+  progressFill.style.width = snapshot.progress;
+  questionText.innerHTML = snapshot.text;
+  questionText.className = snapshot.textClass;
+  choiceList.innerHTML = snapshot.choices;
+  choiceList.className = snapshot.choiceClass;
+  feedback.innerHTML = snapshot.feedback;
+  feedback.className = snapshot.feedbackClass;
+  answerStamp.className = snapshot.stamp;
+  const finished = state.index >= state.questionCount;
+  nextButton.textContent = finished ? "結果を見る" : "次へ";
+  nextButton.classList.toggle("hidden", !finished && snapshot.retryHidden);
+  bindChoices();
+  if (snapshot.resume && !finished) scheduleQuizAdvance(0);
+}
+
+function show(view) {
+  if (!restoringRoute && view !== latestRoute()?.view) {
+    stashCurrentRoute();
+    journey = [...journey, newRoute(view)];
+    putHistory(journey.length === 1 ? "replaceState" : "pushState");
+  }
+  paintView(view);
+}
+
+function restoreRoute(route) {
+  const snapshot = routes.get(route.key);
+  if (snapshot) {
+    Object.assign(state, snapshot.state, { history: [...snapshot.state.history] });
+    controls.forEach((input, i) => { input.checked = snapshot.controls[i]; });
+  } else {
+    const group = units[route.grade];
+    const unit = group.items.find(item => item.id === route.unitId && !item.disabled);
+    state.selectedGradeIndex = route.grade;
+    state.selectedUnit = unit ? { ...unit, grade: group.grade } : null;
+  }
+
+  restoringRoute = true;
+  try {
+    switch (route.view) {
+      case "home": paintView("home"); break;
+      case "unit": renderUnitSelect(route.grade); paintView("unit"); break;
+      case "linearSetup": paintView(route.view); updateLinearStartState(); break;
+      case "mixedSetup": paintView(route.view); updateMixedSetupNote(); break;
+      case "algebraSetup": paintView(route.view); updateAlgebraSetupNote(); break;
+      case "radicalSetup": paintView(route.view); updateRadicalStartState(); break;
+      case "quiz":
+        if (snapshot?.quiz) { paintView("quiz"); restoreQuiz(snapshot.quiz); break; }
+        // After a full reload, do not regenerate a lost attempt implicitly.
+        if (state.selectedUnit) { openReady(state.selectedUnit); break; }
+        renderUnitSelect(route.grade); paintView("unit"); break;
+      case "result":
+        if (snapshot) { showResult(false); break; }
+        if (state.selectedUnit) { openReady(state.selectedUnit); break; }
+        renderUnitSelect(route.grade); paintView("unit"); break;
+      case "ready":
+        if (state.selectedUnit) { openReady(state.selectedUnit); break; }
+        renderUnitSelect(route.grade); paintView("unit"); break;
+    }
+  } finally { restoringRoute = false; }
+}
+
+function goToEarlierView(view) {
+  const index = journey.map(route => route.view).lastIndexOf(view);
+  const distance = index - journey.length + 1;
+  if (index >= 0 && distance < 0 && window.history.state?.[historyKey]?.at(-1)?.key === latestRoute()?.key) {
+    window.history.go(distance);
+    return;
+  }
+  if (view === "unit") renderUnitSelect(state.selectedGradeIndex);
+  show(view);
+}
+
+window.addEventListener("popstate", event => {
+  const previousJourney = event.state?.[historyKey];
+  if (!validJourney(previousJourney)) return;
+  stashCurrentRoute();
+  journey = previousJourney;
+  restoreRoute(latestRoute());
+});
+
+function scheduleQuizAdvance(delay) {
+  clearTimeout(quizTimer);
+  quizTimer = setTimeout(() => {
+    quizTimer = null;
+    if (latestRoute()?.view !== "quiz") return;
+    state.index += 1;
+    if (state.quizMode === "practice") state.missedCurrent = false;
+    if (state.index >= state.questionCount) {
+      progressFill.style.width = "100%";
+      showResult();
+    } else {
+      renderQuestion();
+    }
+  }, delay);
 }
 
 function getSelectedQuestionCount(inputs = questionCountInputs) {
@@ -1922,6 +2082,7 @@ function renderQuestion() {
   const q = state.questions[state.index];
   state.locked = false;
   answerStamp.classList.remove("show");
+  nextButton.textContent = "次へ";
   nextButton.classList.add("hidden");
   questionText.classList.toggle("compact", !!q.compact);
   choiceList.classList.toggle("text-choices", !!q.textChoices);
@@ -1936,6 +2097,10 @@ function renderQuestion() {
     <button class="choice-button" type="button" data-choice="${escapeHtml(choice)}">${q.htmlChoices ? formatSystemChoiceHtml(choice) : formatChoice(choice)}</button>
   `).join("");
 
+  bindChoices();
+}
+
+function bindChoices() {
   choiceList.querySelectorAll(".choice-button").forEach(button => {
     button.addEventListener("click", () => answerQuestion(button.dataset.choice, button));
   });
@@ -1965,15 +2130,7 @@ function answerQuestion(choice, button) {
       hint: q.hint || ""
     });
 
-    setTimeout(() => {
-      state.index += 1;
-      if (state.index >= state.questionCount) {
-        progressFill.style.width = "100%";
-        showResult();
-      } else {
-        renderQuestion();
-      }
-    }, 420);
+    scheduleQuizAdvance(420);
     return;
   }
 
@@ -2003,16 +2160,7 @@ function answerQuestion(choice, button) {
       retried: state.missedCurrent
     });
 
-    setTimeout(() => {
-      state.index += 1;
-      state.missedCurrent = false;
-      if (state.index >= state.questionCount) {
-        progressFill.style.width = "100%";
-        showResult();
-      } else {
-        renderQuestion();
-      }
-    }, 650);
+    scheduleQuizAdvance(650);
     return;
   }
 
@@ -2020,7 +2168,7 @@ function answerQuestion(choice, button) {
   nextButton.classList.remove("hidden");
 }
 
-function showResult() {
+function showResult(recordScore = true) {
   const rate = Math.round((state.correct / state.questionCount) * 100);
   const score = rate;
   const isTestMode = state.quizMode === "test";
@@ -2034,7 +2182,7 @@ function showResult() {
       ? "あと少しです。間違えた問題を見直しましょう。"
       : "まずは符号と累乗のルールをゆっくり確認しましょう。";
 
-  if (isTestMode) {
+  if (isTestMode && recordScore) {
     saveTestScore({
       date: new Date().toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }),
       unit: state.selectedUnit.title,
@@ -2058,21 +2206,27 @@ function showResult() {
   show("result");
 }
 
-retryButton.addEventListener("click", () => startQuiz(state.selectedUnit));
+retryButton.addEventListener("click", () => {
+  const resultRoute = latestRoute();
+  stashCurrentRoute();
+  const previous = routes.get(resultRoute.key);
+  startQuiz(state.selectedUnit);
+  routes.set(resultRoute.key, previous);
+});
 homeButton.addEventListener("click", showSelectedUnitList);
 backHomeButton.addEventListener("click", showSelectedUnitList);
-backGradeButton.addEventListener("click", () => show("home"));
+backGradeButton.addEventListener("click", () => goToEarlierView("home"));
 readyBackButton.addEventListener("click", showSelectedUnitList);
 readyHomeButton.addEventListener("click", showSelectedUnitList);
 readyStartButton.addEventListener("click", () => startQuiz(state.selectedUnit));
-nextButton.addEventListener("click", renderQuestion);
-linearSetupBackButton.addEventListener("click", () => show("unit"));
+nextButton.addEventListener("click", () => state.index >= state.questionCount ? showResult(false) : renderQuestion());
+linearSetupBackButton.addEventListener("click", () => goToEarlierView("unit"));
 startLinearButton.addEventListener("click", startLinearQuiz);
-mixedSetupBackButton.addEventListener("click", () => show("unit"));
+mixedSetupBackButton.addEventListener("click", () => goToEarlierView("unit"));
 startMixedButton.addEventListener("click", startMixedQuiz);
-algebraSetupBackButton.addEventListener("click", () => show("unit"));
+algebraSetupBackButton.addEventListener("click", () => goToEarlierView("unit"));
 startAlgebraButton.addEventListener("click", startAlgebraQuiz);
-setupBackButton.addEventListener("click", () => show("unit"));
+setupBackButton.addEventListener("click", () => goToEarlierView("unit"));
 startRadicalButton.addEventListener("click", startRadicalQuiz);
 linearTypeInputs.forEach(input => {
   input.addEventListener("change", updateLinearStartState);
@@ -2107,4 +2261,10 @@ setupQuestionCountInputs.forEach(input => {
 
 renderHome();
 setQuestionCount(10);
-show("home");
+const initialJourney = window.history.state?.[historyKey];
+if (validJourney(initialJourney)) {
+  journey = initialJourney;
+  restoreRoute(latestRoute());
+} else {
+  show("home");
+}
