@@ -1158,3 +1158,101 @@ h1 {
     line-height: 1.2;
   }
 }
+
+
+/* 独立確認版：スマホの長文基礎問題と単元カードの読みやすさ */
+.basic-question{display:block;font-size:clamp(1.05rem,4.9vw,1.7rem);line-height:1.65;overflow-wrap:anywhere;text-align:left;white-space:normal;}
+.topic-card{min-height:90px;}
+.basic-history-summary{font-size:.88rem;color:#312e81;padding:.35rem;}
+@media(max-width:480px){.unit-grid{grid-template-columns:1fr;}.choice-list.text-choices .choice-button{font-size:1rem;white-space:normal;overflow-wrap:anywhere;min-height:56px;padding:8px 10px;}}
+
+/* Compact phone layout for basic drills. Preserve the existing background and color theme. */
+@media(max-width:760px){
+  .app-shell{padding:8px 0}
+  .hero-panel,.setup-panel,.quiz-panel,.result-panel{padding:14px;border-radius:18px;background:linear-gradient(180deg,rgba(255,251,235,.77),rgba(248,250,252,.72))}
+  .hero-head{margin-bottom:12px}
+  h1{font-size:clamp(23px,7vw,31px);line-height:1.18}
+  .lead{font-size:14px;line-height:1.5;color:#35455c;margin:8px 0}
+  .unit-board,.unit-grid{gap:8px}
+  #unitView .unit-card{min-height:65px;padding:10px 13px;align-content:center;gap:4px;background:rgba(255,255,255,.82)}
+  #unitView .unit-card strong{font-size:17px;line-height:1.26}
+  #unitView .unit-card span{font-size:13px;color:#43556e;line-height:1.35}
+  #unitView .count-panel{padding:9px 12px;margin-bottom:12px}
+  #readyView .result-grid{grid-template-columns:1fr 1fr;gap:7px;margin-bottom:9px}
+  #readyView .metric:first-child{grid-column:1/-1}
+  #readyView .metric{min-height:56px;padding:9px 12px}
+  #readyView .metric strong{font-size:21px;line-height:1.3}
+  #readyView .metric span{font-size:13px}
+  #readyView .result-actions{margin-top:10px}
+  #quizTitle{font-size:23px}
+  .question.compact{min-height:68px;padding:8px 0 12px}
+  .basic-question{font-size:17px;line-height:1.5;color:#172033}
+  .choices.text-choices .choice-button{min-height:72px;font-size:16px;white-space:normal;overflow-wrap:anywhere;padding:10px;line-height:1.35}
+  .question-label{color:#394b65;font-size:14px}
+  .quiz-top{gap:7px}
+  .progress-track{margin:9px 0}
+  .text-button{min-height:39px;margin-bottom:8px}
+  .feedback{font-size:15px;line-height:1.5}
+  .next-button{min-height:46px}
+}
+
+/* 選べる解答方法：片手でも押しやすい電卓式キーパッド */
+.answer-mode-note{font-size:13px;line-height:1.45;color:#334155;margin:8px 0 0}
+.choices.number-mode{display:block}
+.number-entry{max-width:440px;margin:0 auto;padding:4px 0}
+.number-entry-label{display:block;font-size:14px;font-weight:700;color:#334155;margin:0 0 6px}
+.number-answer-input{width:100%;height:60px;text-align:right;border:2px solid #b7bccb;border-radius:10px;background:#fff;color:#172033;font:700 28px/1.2 system-ui,sans-serif;padding:10px 14px;box-sizing:border-box}
+.number-keypad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0}
+.number-key,.number-submit{font:700 21px/1 system-ui,sans-serif;min-height:52px;border:1px solid #aab6c6;border-radius:10px;color:#172033;background:rgba(255,255,255,.96);touch-action:manipulation;cursor:pointer}
+.number-key:active{background:#e0e7ff}.number-submit{background:#312e81;color:#fff;border-color:#312e81;font-size:17px}
+.number-submit:disabled,.number-key:disabled{opacity:.5;cursor:default}
+.number-submit.correct{background:#15803d}.number-submit.wrong{background:#b91c1c}
+.number-entry-note{font-size:12px;color:#334155;margin:6px 0;line-height:1.4}
+@media(max-width:480px){.number-answer-input{height:48px;font-size:23px}.number-key,.number-submit{min-height:48px;font-size:19px}.number-submit{font-size:16px}.number-keypad{gap:5px}}
+
+/* 数学式入力：画面の上下を別々にタップできる横線の分数テンプレート */
+.math-entry-single,.math-entry-fraction{border:2px solid #abb6c8;border-radius:12px;background:#fff;width:100%;box-sizing:border-box;padding:5px;min-height:60px}
+.math-entry-single{display:flex}
+.math-entry-fraction{display:grid;justify-items:stretch;gap:0;max-width:100%}
+.math-entry-part{font:700 27px/1.3 system-ui,sans-serif;min-width:0;min-height:48px;width:100%;border:2px solid transparent;border-radius:7px;color:#172033;background:transparent;overflow-wrap:anywhere;padding:5px 8px;text-align:center}
+.math-entry-part.active{border-color:#4338ca;background:#eef2ff}
+.math-numerator{border-bottom:2px solid #172033;border-bottom-left-radius:0;border-bottom-right-radius:0}
+.math-entry-fraction .math-numerator.active{border-bottom:2px solid #172033}
+.math-denominator{border-top-left-radius:0;border-top-right-radius:0}
+.entry-placeholder{font:500 15px system-ui,sans-serif;color:#64748b}
+.number-entry-tools{display:flex;align-items:center;justify-content:space-between;padding:4px 0;gap:8px;font-size:12px;color:#334155}
+.number-fraction-toggle{background:#eef2ff;color:#312e81;border:1px solid #a5b4fc;border-radius:8px;min-height:36px;padding:4px 10px;font-weight:700;touch-action:manipulation}
+.number-keypad.enhanced{grid-template-columns:repeat(5,minmax(0,1fr))}
+.number-keypad.enhanced .number-key,.number-keypad.enhanced .number-submit{min-height:47px}
+.key-fraction{display:inline-grid;gap:0;line-height:.75;vertical-align:middle;font-size:.9em;align-items:center}
+.key-fraction span:first-child{border-bottom:1px solid currentColor;padding:0 .2em .1em}
+.key-fraction span:last-child{padding:.1em .2em 0}
+@media(max-width:390px){.number-keypad.enhanced{gap:4px}.number-keypad.enhanced .number-key,.number-keypad.enhanced .number-submit{font-size:17px;min-height:44px}.math-entry-part{font-size:23px;min-height:42px}.number-entry-note{font-size:11px}}
+.number-keypad.enhanced .number-submit{grid-column:1/-1;min-height:44px;}
+/* Explicit visibility overrides: display:grid/flex must not override hidden. */
+.math-entry-single.hidden,.math-entry-fraction.hidden{display:none!important}
+@media(max-width:440px){
+ .math-entry-single,.math-entry-fraction{padding:3px;min-height:48px}
+ .math-entry-part{min-height:40px;padding:3px 6px;font-size:23px}
+ .number-entry{padding:0}
+ .number-entry-label{margin:0 0 3px;font-size:12px}
+ .number-entry-tools{padding:2px 0}
+ .number-fraction-toggle{min-height:32px;padding:2px 8px}
+ .number-keypad.enhanced{margin:4px 0;gap:4px}
+ .number-keypad.enhanced .number-key,.number-keypad.enhanced .number-submit{min-height:43px}
+ .number-entry-note{margin:3px 0;font-size:11px}
+}
+
+/* Function explanations maintain a white, printable coordinate plane. */
+.function-graph-card { color:#243951; background:#fff; border:1px solid #a6bad0; padding:12px 10px; border-radius:12px; margin:12px 0 0; text-align:left; font-weight:400; width:100%; box-sizing:border-box; }
+.function-graph-card h4 { font-size:16px; color:#183f73; margin:0 0 8px; }
+.function-graph-svg { display:block; width:100%; max-width:440px; margin:4px auto; height:auto; overflow:hidden; }
+.function-legend { display:flex; flex-wrap:wrap; gap:7px 16px; color:#243951; font-size:14px; font-weight:700; }
+.function-legend span { display:inline-flex;align-items:center;gap:6px; }
+.function-legend span:before { content:''; width:18px; height:3px; border-radius:2px; background:var(--graph-color); }
+.function-graph-card small { display:block; color:#526779; font-size:12px; }
+.function-steps { padding-left:22px; margin:9px 0 0; font-size:15px; line-height:1.55; }
+.function-steps li { margin:5px 0; padding:0; color:#283c53; background:none; border:none; }
+.history-graph { margin:10px 0; text-align:left; }
+.history-graph summary { cursor:pointer; color:#285b96; font-weight:700; }
+#historyList .function-steps li { padding:0; margin:5px 0; border:0; border-radius:0; background:none; font-size:15px; color:#283c53; }

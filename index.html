@@ -3,17 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>数学</title>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css">
-  <link rel="stylesheet" href="styles.css">
+  <title>数学・基礎一問一答</title>
+  <link rel="stylesheet" href="katex/katex.min.css">
+  <link rel="stylesheet" href="styles.css?v=20261224-6">
 </head>
 <body>
   <main class="app-shell">
     <section class="hero-panel" id="homeView" aria-label="ホーム">
       <header class="hero-head">
         <p class="eyebrow">数学</p>
-        <h1>学年を選んでチャレンジ</h1>
-        <p class="lead">まず中1・中2・中3を選びます。そのあと、その学年の単元を選んで問題を始めます。</p>
+        <h1>数学・基礎一問一答</h1>
+        <p class="lead">学年 → 大単元 → 小単元を選び、10問または20問の基礎練習へ。</p>
       </header>
 
       <section class="grade-board" id="gradeBoard" aria-label="学年選択"></section>
@@ -29,7 +29,7 @@
         <button class="text-button" type="button" id="backGradeButton">← 学年を選び直す</button>
         <p class="eyebrow">数学</p>
         <h1 id="gradeTitle">単元を選ぶ</h1>
-        <p class="lead">問題数と単元を選んで、チャレンジを始めます。</p>
+        <p class="lead">大単元から練習したい小単元を選びます。</p>
       </header>
 
       <section class="count-panel" aria-label="問題数">
@@ -301,7 +301,7 @@
         </div>
         <div class="metric">
           <span>形式</span>
-          <strong>4択</strong>
+          <strong id="readyAnswerModeValue">4択</strong>
         </div>
       </section>
 
@@ -318,6 +318,8 @@
           </label>
         </div>
       </section>
+
+
 
       <div class="result-actions">
         <button class="primary-button" type="button" id="readyStartButton">スタート</button>
@@ -345,7 +347,7 @@
       </div>
 
       <section class="question-card">
-        <p class="question-label">次の式の正しい答えを選べ</p>
+        <p class="question-label" id="questionInstruction">正しい答えを選んでください</p>
         <div class="question" id="questionText"></div>
         <div class="choices" id="choiceList" aria-label="選択肢"></div>
         <div class="feedback" id="feedback" role="status" aria-live="polite">答えを選んでください。</div>
@@ -398,8 +400,12 @@
     </section>
   </main>
 
-  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.js"></script>
-  <script src="app.js?v=20261222-mobile-back"></script>
-  <script src="grade3-radicals.js"></script>
+  <script src="katex/katex.min.js"></script>
+  <script src="curriculum.js?v=20261224-6"></script>
+  <script src="math-expression.js?v=20261224-6"></script>
+  <script src="function-graphs.js?v=20261224-6"></script>
+  <script src="app.js?v=20261224-6"></script>
+  <script src="grade3-radicals.js?v=20261224-6"></script>
 </body>
 </html>
+

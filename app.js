@@ -1,4 +1,4 @@
-const units = [
+const legacyUnits = [
   {
     grade: "中学1年：正負の数",
     items: [
@@ -58,7 +58,15 @@ const units = [
   }
 ];
 
+const units = buildCurriculum(legacyUnits);
 const state = {
+  selectedTopicIndex: 0,
+  answerMode: "choice",
+  numericInput: "",
+  numericFraction:false,
+  numericNumerator:"",
+  numericDenominator:"",
+  numericActive:"single",
   selectedUnit: null,
   selectedGradeIndex: 0,
   selectedRadicalTypes: ["transform", "rationalize", "arithmetic"],
@@ -140,7 +148,14 @@ const mixedQuestionCountInputs = [...document.querySelectorAll('input[name="mixe
 const algebraQuestionCountInputs = [...document.querySelectorAll('input[name="algebraQuestionCount"]')];
 const setupQuestionCountInputs = [...document.querySelectorAll('input[name="setupQuestionCount"]')];
 const quizModeInputs = [...document.querySelectorAll('input[name="quizMode"]')];
+const answerModeInputs = [...document.querySelectorAll('input[name="answerMode"]')];
+const readyAnswerModeValue = document.querySelector("#readyAnswerModeValue");
+const questionInstruction = document.querySelector("#questionInstruction");
 const TEST_SCORE_KEY = "mathAppTestScores";
+const BASIC_HISTORY_KEY = "mathAppBasicHistory";
+function saveBasicHistory(record) {
+  try{const v=JSON.parse(localStorage.getItem(BASIC_HISTORY_KEY)||"[]");v.unshift(record);localStorage.setItem(BASIC_HISTORY_KEY,JSON.stringify(v.slice(0,200)));}catch(_){}
+}
 
 function randomInt(min, max) {
   return Math.floor(Math.random() * (max - min + 1)) + min;
@@ -1472,6 +1487,11 @@ function formatPlainRootFraction(numerator, denominator) {
 
 function formatMath(value) {
   const raw = String(value);
+  // Keypad serializes stacked fractions with grouping. Preserve the horizontal line in feedback/history.
+  const stacked=raw.match(/^\((.+)\)\/\((.+)\)$/);
+  if(stacked && typeof JuniorMathExpression!=="undefined" && JuniorMathExpression.parse(raw)){
+    return `<span class="fraction-stack"><span class="fraction-top">${mathEntryLatex(stacked[1])||formatTerm(stacked[1])}</span><span class="fraction-bottom">${mathEntryLatex(stacked[2])||formatTerm(stacked[2])}</span></span>`;
+  }
   const fractionPattern = /(\d*√\d+|\d+)\/(\d*√\d+|\d+)/g;
   let html = "";
   let lastIndex = 0;
@@ -1660,11 +1680,23 @@ function makeRadicalChoices(answerText) {
   return [...choices].sort(() => Math.random() - 0.5);
 }
 
-function buildQuestion(unit) {
-  const q = unit.makeQuestion();
+function buildQuestion(unit, options) {
+  const q = unit.makeQuestion(options);
+  const graph=typeof functionGraphData==="function" ? functionGraphData(q,unit.id) : null;
+  const answer=String(q.answerText??q.answer);
+  const raw=q.choices || (q.answerText ? makeRadicalChoices(q.answerText) : makeChoices(q.answer));
+  // 旧四則混合などの5択も、正答を残したまま4択に統一。
+  const seen=new Set(), wrong=[];
+  for(const v of raw){const k=String(v);if(k!==answer&&!seen.has(k)){seen.add(k);wrong.push(v);}}
+  const right=raw.find(v=>String(v)===answer)??(q.answerText??q.answer);
+  const chosen=wrong.slice(0,3);
+  const choices=[right,...chosen];
+  for(let j=choices.length-1;j>0;j--){const k=randomInt(0,j);[choices[j],choices[k]]=[choices[k],choices[j]];}
   return {
+    graph,
     ...q,
-    choices: q.choices || (q.answerText ? makeRadicalChoices(q.answerText) : makeChoices(q.answer))
+    ...(unit.id.startsWith("basic-")?{html:'<span class="basic-question">'+formatMath(q.text)+'</span>'}:{}),
+    choices
   };
 }
 
@@ -1685,49 +1717,40 @@ function renderHome() {
 }
 
 function renderUnitSelect(gradeIndex) {
-  const group = units[gradeIndex];
-  state.selectedGradeIndex = gradeIndex;
-  gradeTitle.textContent = `${group.grade}の単元を選ぶ`;
-  unitBoard.innerHTML = `
-    <section class="grade-section">
-      <div class="unit-grid">
-        ${group.items.map(unit => `
-          <button class="unit-card" type="button" data-unit="${unit.id}" ${unit.disabled ? "disabled" : ""}>
-            <strong>${unit.title}</strong>
-            <span>${unit.description}</span>
-          </button>
-        `).join("")}
-      </div>
-    </section>
-  `;
-
-  unitBoard.querySelectorAll(".unit-card:not([disabled])").forEach(button => {
-    button.addEventListener("click", () => {
-      const unit = group.items
-        .map(item => ({ ...item, grade: group.grade }))
-        .find(item => item.id === button.dataset.unit);
-      if (unit.id === "linear-system-align") {
-        openLinearSetup(unit);
-      } else if (unit.id === "mixed") {
-        openMixedSetup(unit);
-      } else if (unit.id === "algebra-expression") {
-        openAlgebraSetup(unit);
-      } else if (unit.id === "radical") {
-        openRadicalSetup(unit);
-      } else {
-        openReady(unit);
-      }
-    });
-  });
+  const group=units[gradeIndex];
+  state.selectedGradeIndex=gradeIndex;
+  gradeTitle.textContent=group.grade+'：大単元を選ぶ';
+  backGradeButton.textContent='← 学年を選び直す';
+  unitBoard.innerHTML='<div class="unit-grid">'+group.topics.map((t,i)=>
+    '<button class="unit-card topic-card" type="button" data-topic="'+i+'"><strong>'+escapeHtml(t.title)+'</strong><span>'+t.items.length+'種類の基礎練習</span></button>').join('')+'</div>';
+  unitBoard.querySelectorAll('.topic-card').forEach(button=>button.addEventListener('click',()=>{
+    state.selectedTopicIndex=Number(button.dataset.topic);
+    renderSubunitSelect(gradeIndex,state.selectedTopicIndex);
+    show('topic');
+  }));
 }
-
+function renderSubunitSelect(gradeIndex,topicIndex) {
+  const group=units[gradeIndex], topic=group.topics[topicIndex] || group.topics[0];
+  state.selectedGradeIndex=gradeIndex;state.selectedTopicIndex=group.topics.indexOf(topic);
+  gradeTitle.textContent=group.grade+'：'+topic.title;
+  backGradeButton.textContent='← 大単元を選び直す';
+  unitBoard.innerHTML='<div class="unit-grid">'+topic.items.map(unit=>
+    '<button class="unit-card" type="button" data-unit="'+escapeHtml(unit.id)+'"><strong>'+escapeHtml(unit.title)+'</strong><span>'+escapeHtml(unit.description)+'</span></button>').join('')+'</div>';
+  unitBoard.querySelectorAll('.unit-card').forEach(button=>button.addEventListener('click',()=>{
+    const unit={...topic.items.find(u=>u.id===button.dataset.unit),grade:group.grade+'・'+topic.title};
+    if(unit.id==='linear-system-align') openLinearSetup(unit);
+    else if(unit.id==='mixed') openMixedSetup(unit);
+    else if(unit.id==='algebra-expression') openAlgebraSetup(unit);
+    else if(unit.id==='radical') openRadicalSetup(unit);
+    else openReady(unit);
+  }));
+}
 function showSelectedUnitList() {
-  goToEarlierView("unit");
+  goToEarlierView("topic");
 }
-
 function paintView(view) {
   homeView.classList.toggle("hidden", view !== "home");
-  unitView.classList.toggle("hidden", view !== "unit");
+  unitView.classList.toggle("hidden", view !== "unit" && view !== "topic");
   linearSetupView.classList.toggle("hidden", view !== "linearSetup");
   mixedSetupView.classList.toggle("hidden", view !== "mixedSetup");
   algebraSetupView.classList.toggle("hidden", view !== "algebraSetup");
@@ -1747,14 +1770,14 @@ let journey = [];
 let routeNumber = 0;
 let restoringRoute = false;
 let quizTimer = null;
-const routeViews = new Set(["home", "unit", "linearSetup", "mixedSetup", "algebraSetup", "radicalSetup", "ready", "quiz", "result"]);
+const routeViews = new Set(["home", "unit", "topic", "linearSetup", "mixedSetup", "algebraSetup", "radicalSetup", "ready", "quiz", "result"]);
 
 function latestRoute() {
   return journey[journey.length - 1];
 }
 
 function newRoute(view) {
-  return { view, key: sessionKey + ":" + (++routeNumber), grade: state.selectedGradeIndex, unitId: state.selectedUnit?.id || null };
+  return { view, key: sessionKey + ":" + (++routeNumber), grade: state.selectedGradeIndex, topic: state.selectedTopicIndex, unitId: state.selectedUnit?.id || null };
 }
 
 function routeState() {
@@ -1787,6 +1810,7 @@ function stashCurrentRoute() {
       round: roundBadge.textContent,
       progress: progressFill.style.width,
       text: questionText.innerHTML, textClass: questionText.className,
+      instruction: questionInstruction?.textContent || "",
       choices: choiceList.innerHTML, choiceClass: choiceList.className,
       feedback: feedback.innerHTML, feedbackClass: feedback.className,
       stamp: answerStamp.className,
@@ -1804,6 +1828,7 @@ function restoreQuiz(snapshot) {
   roundBadge.textContent = snapshot.round;
   progressFill.style.width = snapshot.progress;
   questionText.innerHTML = snapshot.text;
+  if(questionInstruction) questionInstruction.textContent = snapshot.instruction || "正しい答えを選んでください";
   questionText.className = snapshot.textClass;
   choiceList.innerHTML = snapshot.choices;
   choiceList.className = snapshot.choiceClass;
@@ -1811,9 +1836,10 @@ function restoreQuiz(snapshot) {
   feedback.className = snapshot.feedbackClass;
   answerStamp.className = snapshot.stamp;
   const finished = state.index >= state.questionCount;
-  nextButton.textContent = finished ? "結果を見る" : "次へ";
+  nextButton.textContent = finished || (state.graphAdvanceReady && state.index===state.questionCount-1) ? "結果を見る" : state.graphAdvanceReady ? "次の問題へ" : state.locked && state.missedCurrent && state.questions[state.index]?.graph ? "もう一度挑戦" : "次へ";
   nextButton.classList.toggle("hidden", !finished && snapshot.retryHidden);
   bindChoices();
+  syncNumberEntry();
   if (snapshot.resume && !finished) scheduleQuizAdvance(0);
 }
 
@@ -1835,7 +1861,8 @@ function restoreRoute(route) {
     const group = units[route.grade];
     const unit = group.items.find(item => item.id === route.unitId && !item.disabled);
     state.selectedGradeIndex = route.grade;
-    state.selectedUnit = unit ? { ...unit, grade: group.grade } : null;
+    state.selectedTopicIndex = Number.isInteger(route.topic)?route.topic:0;
+    state.selectedUnit = unit ? {...unit,grade:group.grade+'・'+(group.topics[state.selectedTopicIndex]?.title||'')} : null;
   }
 
   restoringRoute = true;
@@ -1843,6 +1870,7 @@ function restoreRoute(route) {
     switch (route.view) {
       case "home": paintView("home"); break;
       case "unit": renderUnitSelect(route.grade); paintView("unit"); break;
+      case "topic": renderSubunitSelect(route.grade,route.topic||0);paintView("topic");break;
       case "linearSetup": paintView(route.view); updateLinearStartState(); break;
       case "mixedSetup": paintView(route.view); updateMixedSetupNote(); break;
       case "algebraSetup": paintView(route.view); updateAlgebraSetupNote(); break;
@@ -1871,6 +1899,7 @@ function goToEarlierView(view) {
     return;
   }
   if (view === "unit") renderUnitSelect(state.selectedGradeIndex);
+  if(view==="topic") renderSubunitSelect(state.selectedGradeIndex,state.selectedTopicIndex);
   show(view);
 }
 
@@ -2037,7 +2066,13 @@ function getSelectedQuizMode() {
   return selected ? selected.value : "practice";
 }
 
+// 2026-12-24: 生徒の解答形式は全単元で4択に統一。
+function getSelectedAnswerMode(){ return "choice"; }
+function updateReadyAnswerMode(){
+  if(readyAnswerModeValue)readyAnswerModeValue.textContent="4択";
+}
 function openReady(unit) {
+  updateReadyAnswerMode();
   state.selectedUnit = unit;
   readyUnitValue.textContent = unit.title;
   readyCountValue.textContent = `${state.questionCount}問`;
@@ -2045,11 +2080,33 @@ function openReady(unit) {
   show("ready");
 }
 
+function makeRangePlan(count){
+  const shuffle=arr=>{let a=[...arr];for(let i=a.length-1;i>0;i--){const j=randomInt(0,i);[a[i],a[j]]=[a[j],a[i]];}return a;};
+  const families=['cross-left','cross-right','positive','negative','from-zero','to-zero','symmetric'];
+  let buckets=[];
+  while(buckets.length<count)buckets.push(...shuffle(families));
+  const asks=shuffle(Array.from({length:count},(_,i)=>['range','range','max','min'][i%4]));
+  const signs=shuffle(Array.from({length:count},(_,i)=>i%2?1:-1));
+  const kinds=shuffle(Array.from({length:count},(_,i)=>i%3===0?'fraction':'integer'));
+  return buckets.slice(0,count).map((family,i)=>({family,ask:asks[i],sign:signs[i],coefficient:kinds[i]}));
+}
 function startQuiz(unit) {
   setQuestionCount(state.questionCount);
   state.selectedUnit = unit;
   state.quizMode = getSelectedQuizMode();
-  state.questions = Array.from({ length: state.questionCount }, () => buildQuestion(unit));
+  state.answerMode = getSelectedAnswerMode();
+  resetNumberEntry();
+  state.questions=[];
+  const used=new Set();
+  // 10問でも全種類の区間・開く向き・問い方を必ず経験できる。
+  const rangePlan=unit.id==="basic-m3-parabola-range"?makeRangePlan(state.questionCount):null;
+  for(let i=0;i<state.questionCount;i++){
+    let q=buildQuestion(unit,rangePlan?.[i]);
+    if(unit.id.startsWith("basic-")){
+      for(let a=0;a<35 && used.has(q.text);a++) q=buildQuestion(unit,rangePlan?.[i]);
+    }
+    state.questions.push(q);used.add(q.text);
+  }
   state.index = 0;
   state.correct = 0;
   state.history = [];
@@ -2078,22 +2135,153 @@ function formatQuestionText(value) {
   return `<span class="question-expression ${fitClass}">${formatMath(raw)}</span>`;
 }
 
+// 数学式のキーパッド。分数は上下の別フィールドで保持し、採点時にだけ括弧付きの式に変換。
+function parseNumericAnswer(value){return JuniorMathExpression.parse(value)}
+function equivalentNumericAnswer(a,b){return JuniorMathExpression.equivalent(a,b)}
+// 同じ値でも、変形を問う問題では指定された形を守る。
+function followsRequiredForm(q,value){
+  const text=String(q.text||"");
+  const normalized=JuniorMathExpression.normalize(value);
+  if(text.includes("有理化")){
+    // 分数テンプレートは明示的な分子・分母を保持する。
+    if(state.numericFraction&&/√/.test(state.numericDenominator||""))return false;
+    // 通常入力の÷・分数入力履歴でも分母に根号が残らないか確認。
+    if(/\/(?:√|\([^)]*√)/.test(normalized))return false;
+  }
+  if(text.includes("簡単にすると")||/^計算せよ[:：]\s*√\d+$/.test(text)){
+    for(const m of normalized.matchAll(/√(?:\((\d+)\)|(\d+))/g)){
+      const n=Number(m[1]||m[2]);if(n<2)return false;
+      for(let k=2;k*k<=n;k++)if(n%(k*k)===0)return false;
+    }
+    if(/√\([^)]*[+*/^−-]/.test(normalized))return false;
+  }
+  return true;
+}
+function numberModeFor(q){
+  return state.answerMode==="number" && !!parseNumericAnswer(q.answerText??q.answer);
+}
+function resetNumberEntry(){
+  state.numericInput="";state.numericFraction=false;state.numericNumerator="";state.numericDenominator="";state.numericActive="single";
+}
+function mathEntryLatex(raw){
+  if(!raw)return "";
+  // Only user-editable symbols can reach the math renderer. Incomplete input is shown verbatim.
+  if(!/^[0-9.+−\-×÷()√²³π]+$/.test(raw))return "";
+  let text=raw.replace(/−/g,"-").replace(/×/g,"\\times ").replace(/÷/g,"\\div ").replace(/²/g,"^{2}").replace(/³/g,"^{3}").replace(/π/g,"\\pi ");
+  text=text.replace(/√\(([^()]*)\)/g,"\\sqrt{$1}").replace(/√(\d+(?:\.\d+)?)/g,"\\sqrt{$1}").replace(/√/g,"\\sqrt{\\square}");
+  return renderLatex(text)||"";
+}
+function numberEntryHTML(){
+  const keys=["7","8","9","⌫","C","4","5","6","(",")","1","2","3","√","²","0",".","±","³","分数","+","−","×","÷","π"];
+  const keyLabel=k=>k==="分数"?'<span class="key-fraction"><span>□</span><span>□</span></span>':k;
+  const aria=k=>({"⌫":"1文字消す","C":"クリア","±":"正負を切り替える","分数":"上下分数","√":"平方根","²":"二乗","³":"三乗","π":"円周率パイ","−":"マイナス","×":"かける","÷":"割る"}[k]||k);
+  return `<div class="number-entry" aria-label="数学式入力">
+  <p class="number-entry-label">答え（単位不要）</p>
+  <div id="numberSingle" class="math-entry-single"><button type="button" class="math-entry-part" id="mathSingle" data-part="single" aria-label="答えを入力"></button></div>
+  <div id="numberFraction" class="math-entry-fraction hidden" aria-label="分数入力">
+    <button type="button" class="math-entry-part math-numerator" id="mathNumerator" data-part="num" aria-label="分子を入力"></button>
+    <button type="button" class="math-entry-part math-denominator" id="mathDenominator" data-part="den" aria-label="分母を入力"></button>
+  </div>
+  <div class="number-entry-tools"><span id="mathEntryActive">入力欄</span><button type="button" id="numberToggleFraction" class="number-fraction-toggle">上下分数</button></div>
+  <div class="number-keypad enhanced">${keys.map(k=>`<button type="button" class="number-key" data-key="${k}" aria-label="${aria(k)}">${keyLabel(k)}</button>`).join("")}
+  <button type="button" class="number-submit" id="numberSubmit">決定</button></div>
+  <p class="number-entry-note">ルートは √ → 数字、分数は上下の欄をタップ。式が完成したら決定。</p>
+  </div>`;
+}
+function entryValue(){
+  if(!state.numericFraction)return state.numericInput||"";
+  const n=state.numericNumerator||"",d=state.numericDenominator||"";
+  return n && d ? "("+n+")/("+d+")" : "";
+}
+function renderEntryPart(part,value,placeholder){
+  const node=choiceList.querySelector?.("#"+part);
+  if(node){
+    node.innerHTML=value?mathEntryLatex(value)||escapeHtml(value):'<span class="entry-placeholder">'+placeholder+'</span>';
+    node.classList.toggle("active",state.numericActive===node.dataset.part);
+    node.setAttribute("aria-pressed",String(state.numericActive===node.dataset.part));
+    node.disabled=state.locked;
+  }
+}
+function syncNumberEntry(){
+  const single=choiceList.querySelector?.("#numberSingle");
+  if(!single)return;
+  const frac=choiceList.querySelector("#numberFraction");
+  single.classList.toggle("hidden",state.numericFraction);
+  frac?.classList.toggle("hidden",!state.numericFraction);
+  renderEntryPart("mathSingle",state.numericInput,"ここに入力");
+  renderEntryPart("mathNumerator",state.numericNumerator,"分子");
+  renderEntryPart("mathDenominator",state.numericDenominator,"分母");
+  const active=choiceList.querySelector("#mathEntryActive");if(active)active.textContent=state.numericFraction?(state.numericActive==="den"?"分母を入力中":"分子を入力中"):"数式を入力中";
+  const toggle=choiceList.querySelector("#numberToggleFraction");if(toggle){toggle.textContent=state.numericFraction?"通常入力":"上下分数";toggle.disabled=state.locked;}
+  const submit=choiceList.querySelector("#numberSubmit");
+  if(submit)submit.disabled=state.locked||!parseNumericAnswer(entryValue());
+}
+function toggleFraction(){
+  if(state.locked)return;
+  if(!state.numericFraction){
+    state.numericNumerator=state.numericInput;
+    state.numericDenominator="";
+    state.numericFraction=true;
+    state.numericActive=state.numericNumerator?"den":"num";
+  }else{
+    // Keep data if reverting to normal notation. No slash characters displayed to the student.
+    state.numericInput=state.numericDenominator ? "("+state.numericNumerator+")÷("+state.numericDenominator+")" : state.numericNumerator;
+    state.numericFraction=false;state.numericActive="single";
+  }
+  syncNumberEntry();
+}
+function editNumberEntry(key){
+  if(state.locked)return;
+  if(key==="分数"||key==="/"){toggleFraction();return}
+  if(key==="C"){resetNumberEntry();syncNumberEntry();return}
+  const field=state.numericFraction?(state.numericActive==="den"?"numericDenominator":"numericNumerator"):"numericInput";
+  let value=state[field]||"";
+  if(key==="⌫")value=value.slice(0,-1);
+  else if(key==="±")value=value.startsWith("−")||value.startsWith("-")?value.slice(1):"−"+value;
+  else if(/^[0-9.+−×÷()√²³π]$/.test(key)&&value.length<48)value+=key;
+  state[field]=value;syncNumberEntry();
+}
+function bindNumberEntry(){
+  const single=choiceList.querySelector?.("#numberSingle");if(!single)return;
+  choiceList.querySelectorAll(".number-key").forEach(button=>button.addEventListener("click",()=>editNumberEntry(button.dataset.key)));
+  choiceList.querySelectorAll(".math-entry-part").forEach(button=>{
+    button.addEventListener("click",()=>{if(!state.locked){state.numericActive=button.dataset.part;syncNumberEntry()}});
+    button.addEventListener("keydown",event=>{
+      const map={"Backspace":"⌫","Delete":"C","*":"×","-":"−","/":"分数"};
+      const key=map[event.key]||event.key;
+      if(/^[0-9.+−×÷()√²³π]$/.test(key)||["⌫","C","分数"].includes(key)){event.preventDefault();editNumberEntry(key)}
+    });
+  });
+  choiceList.querySelector("#numberToggleFraction").addEventListener("click",toggleFraction);
+  const submit=choiceList.querySelector("#numberSubmit");
+  submit.addEventListener("click",()=>{
+    if(!parseNumericAnswer(entryValue())||state.locked)return;
+    answerQuestion(entryValue(),submit,true);
+  });
+  syncNumberEntry();
+}
+
 function renderQuestion() {
   const q = state.questions[state.index];
   state.locked = false;
+  state.graphAdvanceReady = false;
+  resetNumberEntry();
   answerStamp.classList.remove("show");
   nextButton.textContent = "次へ";
   nextButton.classList.add("hidden");
   questionText.classList.toggle("compact", !!q.compact);
-  choiceList.classList.toggle("text-choices", !!q.textChoices);
+  const numeric=false; // 4択固定。旧入力機能は別版に保存。
+  choiceList.classList.toggle("number-mode",numeric);
+  choiceList.classList.toggle("text-choices", !numeric && !!q.textChoices);
+  if(questionInstruction)questionInstruction.textContent=numeric?"正しい数値を入力してください":"正しい答えを選んでください";
   questionText.innerHTML = q.html || formatQuestionText(q.text);
   roundBadge.textContent = `${state.index + 1}問目`;
   progressFill.style.width = `${(state.index / state.questionCount) * 100}%`;
   feedback.className = "feedback";
   feedback.textContent = state.quizMode === "test"
     ? "テスト中です。解説は最後にまとめて表示します。"
-    : "答えを選んでください。";
-  choiceList.innerHTML = q.choices.map(choice => `
+    : numeric?"答えを入力してください。":state.answerMode==="number"?"この問題は文字式・用語などを選ぶ4択です。":"答えを選んでください。";
+  choiceList.innerHTML = numeric?numberEntryHTML():q.choices.map(choice => `
     <button class="choice-button" type="button" data-choice="${escapeHtml(choice)}">${q.htmlChoices ? formatSystemChoiceHtml(choice) : formatChoice(choice)}</button>
   `).join("");
 
@@ -2101,17 +2289,21 @@ function renderQuestion() {
 }
 
 function bindChoices() {
+  bindNumberEntry();
   choiceList.querySelectorAll(".choice-button").forEach(button => {
     button.addEventListener("click", () => answerQuestion(button.dataset.choice, button));
   });
 }
 
-function answerQuestion(choice, button) {
+function answerQuestion(choice, button, numeric=false) {
   if (state.locked) return;
   state.locked = true;
   const q = state.questions[state.index];
   const correctAnswer = q.answerText || String(q.answer);
-  const ok = choice === correctAnswer;
+  const equivalent = numeric ? equivalentNumericAnswer(choice,correctAnswer) : choice === correctAnswer;
+  const required = !numeric || followsRequiredForm(q,choice);
+  const ok = equivalent && required;
+  if(numeric){choiceList.querySelectorAll(".number-key, .number-submit, .math-entry-part, .number-fraction-toggle").forEach(control=>control.disabled=true);}
   if (ok && !state.missedCurrent) state.correct += 1;
 
   if (state.quizMode === "test") {
@@ -2127,7 +2319,8 @@ function answerQuestion(choice, button) {
       choice,
       ok,
       retried: false,
-      hint: q.hint || ""
+      hint: q.hint || "",
+      graph:q.graph || null
     });
 
     scheduleQuizAdvance(420);
@@ -2140,12 +2333,18 @@ function answerQuestion(choice, button) {
     if (value === correctAnswer) choiceButton.classList.add("correct");
   });
   if (!ok) button.classList.add("wrong");
+  else if(numeric) button.classList.add("correct");
 
   feedback.className = `feedback ${ok ? "correct" : "wrong"}`;
   const correctHtml = q.htmlChoices ? formatSystemChoiceHtml(correctAnswer) : formatMath(correctAnswer);
   feedback.innerHTML = ok
     ? (state.missedCurrent ? "正解です。次へ進みます。この問題は最初に間違えたので、正解数には入りません。" : "正解です。次へ進みます。")
     : `答えは ${correctHtml}。${formatMath(q.hint)}もう一度、同じ問題に挑戦しましょう。`;
+  if(q.graph){
+    if(ok) feedback.innerHTML=state.missedCurrent?"正解です。最初の回答は誤答として記録します。":"正解です。グラフで確認しましょう。";
+    else nextButton.textContent="もう一度挑戦";
+    feedback.innerHTML += functionGraphHTML(q.graph);
+  }
   if (ok) {
     answerStamp.classList.remove("show");
     window.requestAnimationFrame(() => {
@@ -2157,10 +2356,16 @@ function answerQuestion(choice, button) {
       answer: correctAnswer,
       choice,
       ok: !state.missedCurrent,
-      retried: state.missedCurrent
+      retried: state.missedCurrent,
+      hint:q.hint || "",
+      graph:q.graph || null
     });
 
-    scheduleQuizAdvance(650);
+    if(q.graph){
+      state.graphAdvanceReady=true;
+      nextButton.textContent=state.index===state.questionCount-1?"結果を見る":"次の問題へ";
+      nextButton.classList.remove("hidden");
+    }else scheduleQuizAdvance(650);
     return;
   }
 
@@ -2180,8 +2385,11 @@ function showResult(recordScore = true) {
     ? "かなり良いです。この単元は次のレベルへ進めそうです。"
     : rate >= 50
       ? "あと少しです。間違えた問題を見直しましょう。"
-      : "まずは符号と累乗のルールをゆっくり確認しましょう。";
+      : "この単元の基本のルールをゆっくり確認しましょう。";
 
+  if (recordScore && state.selectedUnit.id.startsWith("basic-")) {
+    saveBasicHistory({date:new Date().toISOString(),unit:state.selectedUnit.title,grade:state.selectedUnit.grade,mode:state.quizMode,correct:state.correct,total:state.questionCount,rate,answers:state.history});
+  }
   if (isTestMode && recordScore) {
     saveTestScore({
       date: new Date().toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }),
@@ -2196,13 +2404,18 @@ function showResult(recordScore = true) {
     const mark = item.ok ? "○" : "×";
     const className = item.ok ? "ok" : "ng";
     const retryLabel = item.retried ? "（やり直し正解）" : "";
-    const explanation = isTestMode && item.hint
+    const explanation = (isTestMode || item.graph) && item.hint
       ? `<br><span class="history-explanation">解説：${formatMath(item.hint)}</span>`
       : "";
-    return `<li class="${className}">${mark} ${formatMath(item.text)} = ${formatMath(item.answer)}　選択：${formatMath(item.choice)}${retryLabel}${explanation}</li>`;
+    return `<li class="${className}">${mark} ${formatMath(item.text)} = ${formatMath(item.answer)}　選択：${formatMath(item.choice)}${retryLabel}${explanation}${item.graph?'<details class="history-graph"><summary>グラフで解説を見る</summary>'+functionGraphHTML(item.graph)+'</details>':""}</li>`;
   }).join("");
 
   renderTestScores();
+  if (state.selectedUnit.id.startsWith("basic-")) {
+    try { const v=JSON.parse(localStorage.getItem(BASIC_HISTORY_KEY)||"[]").filter(r=>r.unit===state.selectedUnit.title).slice(0,5);
+      const extra=document.createElement("li");extra.className="basic-history-summary";extra.textContent="この小単元の直近："+v.map(r=>r.correct+"/"+r.total+"問（"+(r.mode==="test"?"テスト":"練習")+"）").join(" ／ "); historyList.prepend(extra);
+    } catch(_){}
+  }
   show("result");
 }
 
@@ -2215,18 +2428,22 @@ retryButton.addEventListener("click", () => {
 });
 homeButton.addEventListener("click", showSelectedUnitList);
 backHomeButton.addEventListener("click", showSelectedUnitList);
-backGradeButton.addEventListener("click", () => goToEarlierView("home"));
+backGradeButton.addEventListener("click", () => goToEarlierView(latestRoute()?.view==="topic"?"unit":"home"));
 readyBackButton.addEventListener("click", showSelectedUnitList);
 readyHomeButton.addEventListener("click", showSelectedUnitList);
 readyStartButton.addEventListener("click", () => startQuiz(state.selectedUnit));
-nextButton.addEventListener("click", () => state.index >= state.questionCount ? showResult(false) : renderQuestion());
-linearSetupBackButton.addEventListener("click", () => goToEarlierView("unit"));
+answerModeInputs.forEach(input=>input.addEventListener("change",updateReadyAnswerMode));
+nextButton.addEventListener("click", () => {
+  if(state.graphAdvanceReady){state.graphAdvanceReady=false;nextButton.classList.add("hidden");scheduleQuizAdvance(0);return;}
+  if(state.index >= state.questionCount)showResult(false);else renderQuestion();
+});
+linearSetupBackButton.addEventListener("click", () => goToEarlierView("topic"));
 startLinearButton.addEventListener("click", startLinearQuiz);
-mixedSetupBackButton.addEventListener("click", () => goToEarlierView("unit"));
+mixedSetupBackButton.addEventListener("click", () => goToEarlierView("topic"));
 startMixedButton.addEventListener("click", startMixedQuiz);
-algebraSetupBackButton.addEventListener("click", () => goToEarlierView("unit"));
+algebraSetupBackButton.addEventListener("click", () => goToEarlierView("topic"));
 startAlgebraButton.addEventListener("click", startAlgebraQuiz);
-setupBackButton.addEventListener("click", () => goToEarlierView("unit"));
+setupBackButton.addEventListener("click", () => goToEarlierView("topic"));
 startRadicalButton.addEventListener("click", startRadicalQuiz);
 linearTypeInputs.forEach(input => {
   input.addEventListener("change", updateLinearStartState);
@@ -2268,3 +2485,4 @@ if (validJourney(initialJourney)) {
 } else {
   show("home");
 }
+
