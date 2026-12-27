@@ -6,6 +6,7 @@
   <title>数学・基礎一問一答</title>
   <link rel="stylesheet" href="katex/katex.min.css">
   <link rel="stylesheet" href="styles.css?v=20261224-6">
+<link rel="stylesheet" href="math-backup.css">
 </head>
 <body>
   <main class="app-shell">
@@ -17,6 +18,21 @@
       </header>
 
       <section class="grade-board" id="gradeBoard" aria-label="学年選択"></section>
+<details id="mathBackupPanel" class="math-backup">
+<summary>学習記録のバックアップ・復元</summary>
+<p>この端末の基礎練習・テスト履歴を、パスワード付きファイルに保存します。ログイン情報・他の科目は含みません。</p>
+<p class="warn">生徒本人がパスワードを決めて保管します。忘れた場合、塾やアプリでは復元できません。これは個人認証ではなく、バックアップ識別番号で既存の履歴を保護する仕組みです。共有端末では使わず、ファイルとパスワードは他の人に渡さないでください。</p>
+<h3>① 保存する方法</h3><p>12文字以上のパスワードを2回入力し、保存ボタンを押します。ダウンロードした .mathbk ファイルは安全な場所に保管してください。</p>
+<label for="mbpw">パスワード</label><input id="mbpw" type="password" autocomplete="new-password" maxlength="512">
+<label for="mbrepeat">確認のため再入力</label><input id="mbrepeat" type="password" autocomplete="new-password" maxlength="512">
+<button id="mbexport" type="button">暗号化バックアップを保存</button>
+<h3>② 復元する方法</h3><p>機種変更時は、数学を始める前の新しい端末で行ってください。すでに記録がある端末では、同じバックアップ識別番号の記録だけ安全に追加します。異なる記録は上書きしません。古いテスト記録の照合ができない場合は中止します。</p>
+<label for="mbfile">保存したファイル</label><input id="mbfile" type="file" accept=".mathbk,application/json">
+<label for="mbrpw">保存時のパスワード</label><input id="mbrpw" type="password" autocomplete="off" maxlength="512">
+<button id="mbpreview" type="button">内容を確認する（まだ復元しない）</button>
+<div id="mbpreviewbox" hidden><p id="mbsummary"></p><label><input id="mbconsent" type="checkbox"> 自分のバックアップであることを確認しました</label><button id="mbrestore" disabled type="button">復元する</button><button type="button" id="mbcancel">取り消す</button></div>
+<p id="mbstatus" role="status" aria-live="polite"></p>
+</details>
       <nav class="home-links" aria-label="ホームリンク">
         <a class="home-link" href="https://okuponsoba.github.io/okupon-homepage/#apps">オクポンホーム</a>
         <a class="home-link primary" href="https://okuponsoba.github.io/math/">数学ホーム</a>
@@ -406,6 +422,7 @@
   <script src="function-graphs.js?v=20261224-6"></script>
   <script src="app.js?v=20261224-6"></script>
   <script src="grade3-radicals.js?v=20261224-6"></script>
+<script type="module" src="math-backup-ui.mjs"></script>
 </body>
 </html>
 
