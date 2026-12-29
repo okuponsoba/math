@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>数学・基礎一問一答</title>
   <link rel="stylesheet" href="katex/katex.min.css">
-  <link rel="stylesheet" href="styles.css?v=20261224-6">
+  <link rel="stylesheet" href="styles.css?v=20261230-math-compact2">
 <link rel="stylesheet" href="math-backup.css">
+<link rel="stylesheet" href="quick-hub.css?v=20261230-math-integrated1">
 <style>/* 共通アプリナビ：既存のホーム動線を維持 */
 .home-links,#readyView .home-links{grid-template-columns:repeat(4,minmax(0,1fr));justify-content:stretch}
 .home-links .home-link{min-width:0;overflow-wrap:anywhere}
@@ -20,11 +21,34 @@
     <section class="hero-panel" id="homeView" aria-label="ホーム">
       <header class="hero-head">
         <p class="eyebrow">数学</p>
-        <h1>数学・基礎一問一答</h1>
-        <p class="lead">学年 → 大単元 → 小単元を選び、10問または20問の基礎練習へ。</p>
+        <h1>数学・基礎問題</h1>
+        <p class="lead">学年と分野を選んで、基礎から練習。</p>
       </header>
 
       <section class="grade-board" id="gradeBoard" aria-label="学年選択"></section>
+      <section id="mathQuickHub" hidden aria-label="学習メニュー">
+        <div class="q-grade" role="group" aria-label="学年">
+          <button data-qgrade="0" aria-pressed="true" type="button">中1</button>
+          <button data-qgrade="1" aria-pressed="false" type="button">中2</button>
+          <button data-qgrade="2" aria-pressed="false" type="button">中3</button>
+        </div>
+        <div class="q-metrics" aria-label="本日の学習記録">
+          <div><small>今日の解答</small><strong id="qTodayTotal">0問</strong></div>
+          <div><small>今日の正答率</small><strong id="qTodayRate">—</strong></div>
+          <div><small>苦手の単元</small><strong id="qWeakCount">0単元</strong></div>
+        </div>
+        <div class="q-actions">
+          <button class="q-main" data-qaction="daily" type="button"><span class="q-icon">5</span><span><b>速答5問</b><small id="qDailyDetail">短い定型問題をミックス</small></span><span class="q-arrow">›</span></button>
+          <button class="q-sub q-weak" data-qaction="weak" type="button"><span class="q-icon">↻</span><b>苦手だけ</b><small id="qWeakDetail">まだ苦手なし</small></button>
+          <button class="q-sub q-units" data-qaction="units" type="button"><span class="q-icon">▤</span><b>単元を選ぶ</b><small>10問／20問・テスト</small></button>
+          <button class="q-sub q-angle" data-qaction="angle" type="button"><span class="q-icon">∠</span><b>図形・角度</b><small>図を見て単元を選ぶ</small></button>
+          <button class="q-sub q-work" data-qaction="worksheet" type="button"><span class="q-icon">✎</span><b>じっくり</b><small>A4印刷／iPad用</small></button>
+        </div>
+
+        <div class="q-answer-pref" role="group" aria-label="速答の答え方"><small>答え方</small><button data-qinput="choice" type="button" aria-pressed="true">4択</button><button data-qinput="number" type="button" aria-pressed="false">入力で速答</button></div>
+        <p id="qStatus" role="status" aria-live="polite"></p>
+        <p class="q-sheet-note" style="font-size:.78rem;color:var(--muted,#596579);margin:.25rem 0">※新しい速答・図形演習はテスト版（調整中）</p>
+      </section>
 <details id="mathBackupPanel" class="math-backup">
 <summary>学習記録のバックアップ・復元</summary>
 <p>この端末の基礎練習・テスト履歴を、パスワード付きファイルに保存します。ログイン情報・他の科目は含みません。</p>
@@ -42,7 +66,7 @@
 </details>
       <nav class="home-links" aria-label="ホームリンク">
         <a class="home-link" href="https://okuponsoba.github.io/okupon-homepage/#apps">オクポンホーム</a>
-        <a class="home-link primary" href="https://okuponsoba.github.io/math/">数学ホーム</a>
+        <a class="home-link primary" href="./" data-local-home="1">数学ホーム</a>
         <a class="home-link" href="https://okinawasobahaoishiine-boop.github.io/rika-quiz/">理科ホーム</a>
         <a class="home-link game-link" href="https://okinawasobahaoishiine-boop.github.io/rika-quiz/school-okupon.html" aria-label="オクポンツクール（塾生ランキング・一般の方も遊べます）">オクポンツクール</a>
       </nav>
@@ -342,16 +366,21 @@
           </label>
         </div>
       </section>
-
-
-
+      <section class="count-panel compact" aria-label="答え方">
+        <p class="count-label">答え方</p>
+        <div class="segmented-control">
+          <label><input type="radio" name="answerMode" value="choice" checked><span>4択</span></label>
+          <label><input type="radio" name="answerMode" value="number"><span>入力で速答</span></label>
+        </div>
+        <p class="answer-mode-note">数字・短い数式は入力。文字式・用語などは4択になります。</p>
+      </section>
       <div class="result-actions">
         <button class="primary-button" type="button" id="readyStartButton">スタート</button>
         <button class="secondary-button" type="button" id="readyHomeButton">単元を選び直す</button>
       </div>
       <nav class="home-links" aria-label="ホームリンク">
         <a class="home-link" href="https://okuponsoba.github.io/okupon-homepage/#apps">オクポンホーム</a>
-        <a class="home-link primary" href="https://okuponsoba.github.io/math/">数学ホーム</a>
+        <a class="home-link primary" href="./" data-local-home="1">数学ホーム</a>
         <a class="home-link" href="https://okinawasobahaoishiine-boop.github.io/rika-quiz/">理科ホーム</a>
         <a class="home-link game-link" href="https://okinawasobahaoishiine-boop.github.io/rika-quiz/school-okupon.html" aria-label="オクポンツクール（塾生ランキング・一般の方も遊べます）">オクポンツクール</a>
       </nav>
@@ -372,6 +401,7 @@
       </div>
 
       <section class="question-card">
+        <p class="q-question-label" id="quickQuestionLabel" hidden></p>
         <p class="question-label" id="questionInstruction">正しい答えを選んでください</p>
         <div class="question" id="questionText"></div>
         <div class="choices" id="choiceList" aria-label="選択肢"></div>
@@ -403,6 +433,9 @@
         </div>
       </section>
 
+      <div id="quickResultActions" hidden>
+        <div class="q-result"><b id="quickResultHeadline"></b><p id="quickResultNote"></p><div class="q-result-buttons"><button type="button" id="quickResultWeak">苦手だけ解く</button><button type="button" id="quickResultHome">ホームへ</button></div></div>
+      </div>
       <section class="history-box">
         <h2>解いた問題</h2>
         <ol id="historyList"></ol>
@@ -419,19 +452,31 @@
       </div>
       <nav class="home-links" aria-label="ホームリンク">
         <a class="home-link" href="https://okuponsoba.github.io/okupon-homepage/#apps">オクポンホーム</a>
-        <a class="home-link primary" href="https://okuponsoba.github.io/math/">数学ホーム</a>
+        <a class="home-link primary" href="./" data-local-home="1">数学ホーム</a>
         <a class="home-link" href="https://okinawasobahaoishiine-boop.github.io/rika-quiz/">理科ホーム</a>
         <a class="home-link game-link" href="https://okinawasobahaoishiine-boop.github.io/rika-quiz/school-okupon.html" aria-label="オクポンツクール（塾生ランキング・一般の方も遊べます）">オクポンツクール</a>
       </nav>
     </section>
   </main>
 
+  <dialog class="q-worksheet-dialog" id="qWorksheet" aria-labelledby="qWorksheetTitle">
+    <section class="q-sheet-screen">
+      <header><h2 id="qWorksheetTitle">じっくり演習</h2><button type="button" id="qWorksheetClose">閉じる</button></header>
+      <p>紙またはiPadで途中式を書きながら解こう。印刷画面ではPDF保存もできます。</p>
+      <div class="q-sheet-controls"><button type="button" id="qWorksheetPrint">A4印刷／PDF</button><button type="button" id="qWorksheetRegenerate">別の4問</button></div>
+      <p class="q-sheet-note">学年別の計算・関数・文章題を4問。補助線が必要な図形は、下の図形演習から解けます。<br><a href="angle-worksheet/" class="q-angle-worksheet-link">図形・角度の応用（A4/iPad書き込み）</a></p>
+    </section>
+    <div id="qSheetPrintable" class="q-sheet-printable"></div>
+  </dialog>
   <script src="katex/katex.min.js"></script>
-  <script src="curriculum.js?v=20261224-6"></script>
+  <script src="math-grade2-quality.js?v=20261230-math-integrated1"></script>
+  <script src="curriculum.js?v=20261230-math-integrated1"></script>
+  <script src="math-angle-geometry.js?v=20261230-math-integrated1"></script>
   <script src="math-expression.js?v=20261224-6"></script>
-  <script src="function-graphs.js?v=20261224-6"></script>
-  <script src="app.js?v=20261224-6"></script>
+  <script src="function-graphs.js?v=20261230-math-integrated1"></script>
+  <script src="app.js?v=20261230-math-integrated1"></script>
   <script src="grade3-radicals.js?v=20261224-6"></script>
+  <script src="quick-hub.js?v=20261230-math-integrated1"></script>
 <script type="module" src="math-backup-ui.mjs"></script>
 </body>
 </html>

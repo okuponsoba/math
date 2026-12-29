@@ -1256,3 +1256,41 @@ h1 {
 .history-graph { margin:10px 0; text-align:left; }
 .history-graph summary { cursor:pointer; color:#285b96; font-weight:700; }
 #historyList .function-steps li { padding:0; margin:5px 0; border:0; border-radius:0; background:none; font-size:15px; color:#283c53; }
+
+/* Optional numeric speed-answer: reserve the larger keypad for root/π expressions. */
+.number-keypad.enhanced.compact-number{grid-template-columns:repeat(4,minmax(0,1fr))}
+.number-keypad.enhanced.compact-number .number-key{min-height:46px}
+#readyView .answer-mode-note{margin:5px 0 0;font-size:12px}
+.choices.numeric-retry .number-keypad,.choices.numeric-retry .number-entry-note,.choices.numeric-retry .number-entry-tools{display:none}
+@media(max-width:440px){
+ #readyView .answer-mode-note{margin:4px 0 0;line-height:1.35}
+ .number-keypad.enhanced.compact-number .number-key{min-height:43px}
+}
+
+/* 四則混合・文字式のレベル選択：スマホの設定画面だけをコンパクトにする */
+@media (max-width:760px) {
+  :is(#mixedSetupView,#algebraSetupView) .quiz-top > div { width:100%; }
+  :is(#mixedSetupView,#algebraSetupView) .text-button { min-height:44px; margin-bottom:5px; }
+  :is(#mixedSetupView,#algebraSetupView) .eyebrow { display:table; margin:0 0 5px; min-height:24px; line-height:24px; }
+  :is(#mixedSetupView,#algebraSetupView) h1 { font-size:clamp(20px,5.5vw,25px); line-height:1.22; }
+  :is(#mixedSetupView,#algebraSetupView) .lead { font-size:13px; line-height:1.45; margin:5px 0 0; }
+  :is(#mixedSetupView,#algebraSetupView) .count-panel.compact { flex-wrap:nowrap; gap:10px; margin:10px 0 0; padding:5px 9px; border-radius:11px; }
+  :is(#mixedSetupView,#algebraSetupView) .segmented-control { flex:1; min-width:0; padding:2px; border-radius:9px; }
+  :is(#mixedSetupView,#algebraSetupView) .segmented-control span { min-width:0; min-height:44px; border-radius:7px; }
+  :is(#mixedSetupView,#algebraSetupView) .setup-options { grid-template-columns:1fr; margin-top:8px; gap:6px; }
+  :is(#mixedSetupView,#algebraSetupView) .setup-option {
+    min-height:56px;
+    padding:8px 10px;
+    gap:10px;
+    border-radius:10px;
+    align-items:center;
+    box-shadow:none;
+  }
+  :is(#mixedSetupView,#algebraSetupView) .setup-option input { margin:0; width:20px; height:20px; }
+  :is(#mixedSetupView,#algebraSetupView) .setup-option strong { font-size:16px; line-height:1.22; }
+  :is(#mixedSetupView,#algebraSetupView) .setup-option small { margin-top:2px; font-size:12px; line-height:1.35; }
+  :is(#mixedSetupView,#algebraSetupView) .setup-option:focus-within { outline:2px solid #4338ca; outline-offset:2px; }
+  :is(#mixedSetupView,#algebraSetupView) .setup-actions { margin-top:9px; gap:5px; }
+  :is(#mixedSetupView,#algebraSetupView) .setup-actions .primary-button { min-height:48px; font-size:18px; border-radius:10px; }
+  :is(#mixedSetupView,#algebraSetupView) .setup-note { font-size:13px; line-height:1.35; text-align:center; }
+}
