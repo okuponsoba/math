@@ -35,11 +35,11 @@
         <div class="q-metrics" aria-label="本日の学習記録">
           <div><small>今日の解答</small><strong id="qTodayTotal">0問</strong></div>
           <div><small>今日の正答率</small><strong id="qTodayRate">—</strong></div>
-          <div><small>苦手の単元</small><strong id="qWeakCount">0単元</strong></div>
+          <div><small>速答の苦手</small><strong id="qWeakCount">0単元</strong></div>
         </div>
         <div class="q-actions">
           <button class="q-main" data-qaction="daily" type="button"><span class="q-icon">5</span><span><b>速答5問</b><small id="qDailyDetail">短い定型問題をミックス</small></span><span class="q-arrow">›</span></button>
-          <button class="q-sub q-weak" data-qaction="weak" type="button"><span class="q-icon">↻</span><b>苦手だけ</b><small id="qWeakDetail">まだ苦手なし</small></button>
+          <button class="q-sub q-weak" data-qaction="weak" type="button"><span class="q-icon">↻</span><b>速答の苦手だけ</b><small id="qWeakDetail">速答対象の苦手なし</small></button>
           <button class="q-sub q-units" data-qaction="units" type="button"><span class="q-icon">▤</span><b>単元を選ぶ</b><small>10問／20問・テスト</small></button>
           <button class="q-sub q-angle" data-qaction="angle" type="button"><span class="q-icon">∠</span><b>図形・角度</b><small>図を見て単元を選ぶ</small></button>
           <button class="q-sub q-work" data-qaction="worksheet" type="button"><span class="q-icon">✎</span><b>じっくり</b><small>A4印刷／iPad用</small></button>
@@ -434,7 +434,7 @@
       </section>
 
       <div id="quickResultActions" hidden>
-        <div class="q-result"><b id="quickResultHeadline"></b><p id="quickResultNote"></p><div class="q-result-buttons"><button type="button" id="quickResultWeak">苦手だけ解く</button><button type="button" id="quickResultHome">ホームへ</button></div></div>
+        <div class="q-result"><b id="quickResultHeadline"></b><p id="quickResultNote"></p><div class="q-result-buttons"><button type="button" id="quickResultWeak">速答の苦手を解く</button><button type="button" id="quickResultHome">ホームへ</button></div></div>
       </div>
       <section class="history-box">
         <h2>解いた問題</h2>
@@ -476,7 +476,7 @@
   <script src="function-graphs.js?v=20261230-math-integrated1"></script>
   <script src="app.js?v=20261230-math-integrated1"></script>
   <script src="grade3-radicals.js?v=20261224-6"></script>
-  <script src="quick-hub.js?v=20261230-math-integrated1"></script>
+  <script src="quick-hub.js?v=20261230-weaklabel1"></script>
 <script type="module" src="math-backup-ui.mjs"></script>
 </body>
 </html>

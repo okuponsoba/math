@@ -3,7 +3,7 @@
   'use strict';
   const root = document.querySelector('#mathQuickHub');
   if(!root || typeof units === 'undefined' || typeof state === 'undefined') return;
-  const names={daily:'速答5問',weak:'苦手だけ'};
+  const names={daily:'速答5問',weak:'速答の苦手だけ'};
   // 入試の基礎練習。過去問の転載・出題保証ではない。
   const speedSets=[
     ['basic-m1-div','basic-m1-order','basic-m1-value','basic-m1-coeff','basic-m1-eq','basic-m1-ratio','basic-m1-proportion-value','basic-m1-inverse-value','basic-m1-mean','basic-m1-average'],
@@ -61,7 +61,7 @@
     root.querySelector('#qTodayTotal').textContent=records===null?'—':total+'問';
     root.querySelector('#qTodayRate').textContent=records===null||!total?'—':Math.round(correct/total*100)+'%';
     root.querySelector('#qWeakCount').textContent=records===null?'—':weak.length+'単元';
-    root.querySelector('#qWeakDetail').textContent=records===null?'記録を読み込めません':weak.length?weak[0].unit.title+' など':'まだ苦手の記録なし';
+    root.querySelector('#qWeakDetail').textContent=records===null?'記録を読み込めません':weak.length?weak[0].unit.title+' など':'速答対象の苦手なし';
     root.querySelector('#qDailyDetail').textContent='中'+(grade+1)+'の短い定型問題';
     root.querySelector('#qStatus').textContent=unavailableMessage;
     root.querySelector('[data-qaction=angle]').hidden=grade===0;
@@ -71,7 +71,7 @@
     if(!names[kind]||!units[index])return;
     let plan;
     try{plan=choosePlan(kind,index);}catch(e){unavailableMessage='問題を準備できませんでした。単元を選んで練習してください。';refresh();return;}
-    if(!plan?.length){unavailableMessage='苦手と判定された記録はまだありません。まず「速答5問」を解きましょう。';refresh();return;}
+    if(!plan?.length){unavailableMessage='速答対象で復習する単元はありません。その他は単元から選べます。';refresh();return;}
     unavailableMessage='';
     grade=index;
     const questions=[],used=new Set();
@@ -137,7 +137,7 @@
     if(!quick)return;
     resultMessage.textContent='最初の回答で集計。やり直しは正解数に入りません。';
     document.querySelector('#quickResultHeadline').textContent=state.correct===state.questionCount?'5問すべて正解！':'練習おつかれさま！';
-    document.querySelector('#quickResultNote').textContent=saved===false?'記録を保存できませんでした。既存データは変更していません。':state.correct===state.questionCount?'次の5問に進めます。':'苦手だけで、別の問題を練習できます。';
+    document.querySelector('#quickResultNote').textContent=saved===false?'記録を保存できませんでした。既存データは変更していません。':state.correct===state.questionCount?'次の5問に進めます。':'速答対象の苦手だけ、別の問題で練習できます。';
     document.querySelector('#quickResultWeak').disabled=weakness(state.selectedGradeIndex).length===0;
   }
   root.addEventListener('click',e=>{
